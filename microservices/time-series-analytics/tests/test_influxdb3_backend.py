@@ -118,6 +118,7 @@ class InfluxDB3BackendTests(unittest.TestCase):
             if item.args[0] == "POST" and item.args[1].endswith("processing_engine_trigger")
         )
         self.assertEqual(create_call.kwargs["json"]["trigger_specification"], "every:7m")
+        self.assertEqual(create_call.kwargs["json"]["trigger_arguments"]["batch_window"], "7m")
 
     @patch("influxdb3_backend.requests.request")
     def test_replacing_plugin_removes_previous_trigger_after_enabling_new(self, request):
@@ -178,7 +179,8 @@ class InfluxDB3BackendTests(unittest.TestCase):
                             "mqtt_broker_port": 8883,
                             "mqtt_topic": "factory/temperature/alerts",
                             "tls_ca": "/run/secrets/ca_certificate.pem",
-                        }
+                        },
+                        "opcua": {"url": "opc.tcp://opcua-server:4840"},
                     },
                 },
                 sample_app="wind-turbine-anomaly-detection",
@@ -193,14 +195,17 @@ class InfluxDB3BackendTests(unittest.TestCase):
             create_call.kwargs["json"]["plugin_filename"],
             "wind-turbine-anomaly-detection/plugin",
         )
+        trigger_arguments = create_call.kwargs["json"]["trigger_arguments"]
         self.assertEqual(
-            create_call.kwargs["json"]["trigger_arguments"]["mqtt_tls_ca"],
-            "/run/secrets/ca_certificate.pem",
+            trigger_arguments["mqtt_url"],
+            "http://localhost:5000/mqtt_alerts",
         )
         self.assertEqual(
-            create_call.kwargs["json"]["trigger_arguments"]["mqtt_topic"],
-            "factory/temperature/alerts",
+            trigger_arguments["opcua_url"],
+            "http://localhost:5000/opcua_alerts",
         )
+        self.assertNotIn("mqtt_tls_ca", trigger_arguments)
+        self.assertNotIn("mqtt_broker_host", trigger_arguments)
 
 
 if __name__ == "__main__":
